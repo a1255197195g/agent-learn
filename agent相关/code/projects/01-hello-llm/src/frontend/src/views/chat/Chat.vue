@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
+import { MODEL_OPTIONS, type ModelOption } from '@/types'
 
 const conversationStore = useConversationStore()
 const chatStore = useChatStore()
@@ -16,15 +17,8 @@ const isSidebarOpen = ref(true)
 
 const hasMessages = computed(() => chatStore.messages.length > 0)
 
-const modelOptions = [
-  { value: 'gpt-3.5-turbo', label: 'GPT-3.5', provider: 'OpenAI' },
-  { value: 'gpt-4', label: 'GPT-4', provider: 'OpenAI' },
-  { value: 'gpt-4-turbo', label: 'GPT-4 Turbo', provider: 'OpenAI' },
-  { value: 'claude-3-sonnet', label: 'Claude 3 Sonnet', provider: 'Anthropic' },
-  { value: 'claude-3.5-sonnet', label: 'Claude 3.5 Sonnet', provider: 'Anthropic' },
-  { value: 'qwen-turbo', label: '通义千问 Turbo', provider: '通义' },
-  { value: 'qwen-plus', label: '通义千问 Plus', provider: '通义' }
-]
+const modelOptions = MODEL_OPTIONS
+const providerOrder: ModelOption['provider'][] = ['OpenAI', 'Anthropic', '通义', 'DeepSeek']
 
 const currentModelLabel = computed(() => {
   const option = modelOptions.find(opt => opt.value === chatStore.currentModel)
@@ -103,7 +97,7 @@ onMounted(() => {
               @change="handleModelChange(($event.target as HTMLSelectElement).value)"
               class="model-select"
             >
-              <optgroup v-for="provider in ['OpenAI', 'Anthropic', '通义']" :key="provider" :label="provider">
+              <optgroup v-for="provider in providerOrder" :key="provider" :label="provider">
                 <option
                   v-for="opt in modelOptions.filter(o => o.provider === provider)"
                   :key="opt.value"
@@ -143,6 +137,7 @@ onMounted(() => {
             v-for="(message, index) in chatStore.messages"
             :key="index"
             :message="message"
+            :index="index"
           />
         </div>
       </div>

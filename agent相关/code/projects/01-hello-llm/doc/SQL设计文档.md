@@ -76,6 +76,7 @@ CREATE TABLE llm_user (
     openai_api_key     VARCHAR(255) DEFAULT NULL COMMENT 'OpenAI API Key',
     anthropic_api_key  VARCHAR(255) DEFAULT NULL COMMENT 'Anthropic API Key',
     dashscope_api_key  VARCHAR(255) DEFAULT NULL COMMENT '阿里云通义 API Key',
+    deepseek_api_key   VARCHAR(255) DEFAULT NULL COMMENT 'DeepSeek API Key',
     
     -- 用户偏好设置
     default_model      VARCHAR(50) DEFAULT 'gpt-3.5-turbo' COMMENT '默认模型',
@@ -203,7 +204,7 @@ CREATE TABLE llm_api_log (
     message_id          BIGINT UNSIGNED DEFAULT NULL COMMENT '消息ID',
     
     -- API 调用信息
-    provider            ENUM('openai', 'anthropic', 'dashscope') NOT NULL COMMENT 'API提供商',
+    provider            ENUM('openai', 'anthropic', 'dashscope', 'deepseek') NOT NULL COMMENT 'API提供商',
     model               VARCHAR(50) NOT NULL COMMENT '调用的模型',
     api_endpoint        VARCHAR(200) NOT NULL COMMENT 'API端点',
     
@@ -259,6 +260,7 @@ ALTER TABLE llm_user ADD FULLTEXT INDEX ft_username (username);
 | openai_api_key | VARCHAR(255) | NULLABLE | OpenAI API Key |
 | anthropic_api_key | VARCHAR(255) | NULLABLE | Claude API Key |
 | dashscope_api_key | VARCHAR(255) | NULLABLE | 通义 API Key |
+| deepseek_api_key | VARCHAR(255) | NULLABLE | DeepSeek API Key |
 | default_model | VARCHAR(50) | DEFAULT 'gpt-3.5-turbo' | 默认模型 |
 | default_temperature | DECIMAL(3,2) | DEFAULT 0.70 | 默认温度 |
 | status | TINYINT | DEFAULT 1 | 状态 |
@@ -318,7 +320,7 @@ ALTER TABLE llm_user ADD FULLTEXT INDEX ft_username (username);
 | user_id | BIGINT | FK → llm_user.id | 用户 ID |
 | conversation_id | BIGINT | FK → llm_conversation.id | 会话 ID |
 | message_id | BIGINT | FK → llm_message.id | 消息 ID |
-| provider | ENUM | openai/anthropic/dashscope | API 提供商 |
+| provider | ENUM | openai/anthropic/dashscope/deepseek | API 提供商 |
 | model | VARCHAR(50) | NOT NULL | 调用的模型 |
 | api_endpoint | VARCHAR(200) | NOT NULL | API 端点 |
 | request_tokens | INT | DEFAULT 0 | 请求 token 数 |

@@ -47,20 +47,18 @@ public class DashScopeProvider implements LlmProvider {
         try {
             String model = params.getModel() != null ? params.getModel() : getDefaultModel();
 
-            String requestBody = objectMapper.writeValueAsString(new Object(){
-                public String model = model;
-                public StringBuilder input = new StringBuilder();
-                {
-                    for (LlmMessage msg : messages) {
-                        input.append(String.format("<%s>%s</%s>", msg.getRole(), msg.getContent(), msg.getRole()));
-                    }
-                }
-                public Object parameters = new Object(){
-                    public float temperature = params.getTemperature() != null ? params.getTemperature().floatValue() : 0.7f;
-                    public float top_p = params.getTopP() != null ? params.getTopP().floatValue() : 0.9f;
-                    public int max_tokens = params.getMaxTokens() != null ? params.getMaxTokens() : 2048;
-                };
-            });
+            StringBuilder inputContent = new StringBuilder();
+            for (LlmMessage msg : messages) {
+                inputContent.append(String.format("<%s>%s</%s>", msg.getRole(), msg.getContent(), msg.getRole()));
+            }
+
+            String requestBody = objectMapper.writeValueAsString(new DashScopeRequest(
+                    model,
+                    inputContent.toString(),
+                    params.getTemperature() != null ? params.getTemperature().floatValue() : 0.7f,
+                    params.getTopP() != null ? params.getTopP().floatValue() : 0.9f,
+                    params.getMaxTokens() != null ? params.getMaxTokens() : 2048
+            ));
 
             RequestBody body = RequestBody.create(JSON, requestBody);
 
@@ -124,5 +122,36 @@ public class DashScopeProvider implements LlmProvider {
     @Override
     public String getProvider() {
         return "dashscope";
+    }
+
+    private static class DashScopeRequest {
+        public String model;
+        public InputWrapper input;
+        public Parameters parameters;
+
+        public DashScopeRequest(String model, String inputContent, float temperature, float topP, int maxTokens) {
+            this.model = model;
+            this.input = new InputWrapper(inputContent);
+            this.parameters = new Parameters(temperature, topP, maxTokens);
+        }
+
+        static class InputWrapper {
+            public String prompt;
+            public InputWrapper(String prompt) {
+                this.prompt = prompt;
+            }
+        }
+
+        static class Parameters {
+            public float temperature;
+            public float top_p;
+            public int max_tokens;
+
+            public Parameters(float temperature, float topP, int maxTokens) {
+                this.temperature = temperature;
+                this.top_p = topP;
+                this.max_tokens = maxTokens;
+            }
+        }
     }
 }

@@ -9,7 +9,6 @@ import com.hellollm.exception.BusinessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,8 +22,8 @@ public class SettingsService {
         this.userRepository = userRepository;
     }
 
-    public SettingsResponse getSettings(Long userId) {
-        User user = userRepository.selectById(userId);
+    public SettingsResponse getSettings(String username) {
+        User user = userRepository.findByUsername(username);
         if (user == null) {
             throw new BusinessException(ResultCode.USER_NOT_EXIST);
         }
@@ -33,6 +32,7 @@ public class SettingsService {
         apiKeys.put("openai", maskApiKey(user.getOpenaiApiKey()));
         apiKeys.put("anthropic", maskApiKey(user.getAnthropicApiKey()));
         apiKeys.put("dashscope", maskApiKey(user.getDashscopeApiKey()));
+        apiKeys.put("deepseek", maskApiKey(user.getDeepseekApiKey()));
 
         return SettingsResponse.builder()
                 .defaultModel(user.getDefaultModel() != null ? user.getDefaultModel() : "gpt-3.5-turbo")
@@ -43,8 +43,8 @@ public class SettingsService {
     }
 
     @Transactional
-    public void updateSettings(Long userId, UpdateSettingsRequest request) {
-        User user = userRepository.selectById(userId);
+    public void updateSettings(String username, UpdateSettingsRequest request) {
+        User user = userRepository.findByUsername(username);
         if (user == null) {
             throw new BusinessException(ResultCode.USER_NOT_EXIST);
         }
@@ -59,6 +59,7 @@ public class SettingsService {
             String openaiKey = request.getApiKeys().get("openai");
             String anthropicKey = request.getApiKeys().get("anthropic");
             String dashscopeKey = request.getApiKeys().get("dashscope");
+            String deepseekKey = request.getApiKeys().get("deepseek");
 
             if (openaiKey != null && !openaiKey.isEmpty()) {
                 user.setOpenaiApiKey(openaiKey);
@@ -69,10 +70,21 @@ public class SettingsService {
             if (dashscopeKey != null && !dashscopeKey.isEmpty()) {
                 user.setDashscopeApiKey(dashscopeKey);
             }
+            if (deepseekKey != null && !deepseekKey.isEmpty()) {
+                user.setDeepseekApiKey(deepseekKey);
+            }
         }
 
         user.setUpdatedAt(LocalDateTime.now());
-        userRepository.updateById(user);
+        userRepository.updateSettingsByUsername(
+            username,
+            user.getDefaultModel(),
+            user.getDefaultTemperature(),
+            user.getOpenaiApiKey(),
+            user.getAnthropicApiKey(),
+            user.getDashscopeApiKey(),
+            user.getDeepseekApiKey()
+        );
     }
 
     private String maskApiKey(String apiKey) {

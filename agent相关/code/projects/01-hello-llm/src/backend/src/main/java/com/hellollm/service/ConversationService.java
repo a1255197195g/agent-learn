@@ -11,6 +11,7 @@ import com.hellollm.model.entity.Conversation;
 import com.hellollm.model.entity.Message;
 import com.hellollm.repository.ConversationRepository;
 import com.hellollm.repository.MessageRepository;
+import com.hellollm.repository.UserRepository;
 import com.hellollm.common.ResultCode;
 import com.hellollm.exception.BusinessException;
 import org.springframework.stereotype.Service;
@@ -26,14 +27,21 @@ public class ConversationService {
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final UserRepository userRepository;
 
-    public ConversationService(ConversationRepository conversationRepository, MessageRepository messageRepository) {
+    public ConversationService(ConversationRepository conversationRepository, MessageRepository messageRepository, UserRepository userRepository) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional
-    public ConversationResponse createConversation(Long userId, CreateConversationRequest request) {
+    public ConversationResponse createConversation(String username, CreateConversationRequest request) {
+        Long userId = userRepository.findUserIdByUsername(username);
+        if (userId == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+        
         Conversation conversation = Conversation.builder()
                 .uuid(UUID.randomUUID().toString())
                 .userId(userId)
@@ -65,7 +73,12 @@ public class ConversationService {
                 .build();
     }
 
-    public ConversationListResponse getConversationList(Long userId, Integer page, Integer size, Integer status) {
+    public ConversationListResponse getConversationList(String username, Integer page, Integer size, Integer status) {
+        Long userId = userRepository.findUserIdByUsername(username);
+        if (userId == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+        
         Page<Conversation> pageParam = new Page<>(page != null ? page : 1, size != null ? size : 20);
         IPage<Conversation> conversationPage = conversationRepository.findByUserId(pageParam, userId);
 
@@ -95,7 +108,12 @@ public class ConversationService {
                 .build();
     }
 
-    public ConversationDetailResponse getConversationDetail(Long userId, String conversationId) {
+    public ConversationDetailResponse getConversationDetail(String username, String conversationId) {
+        Long userId = userRepository.findUserIdByUsername(username);
+        if (userId == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+        
         Conversation conversation = conversationRepository.findByUuid(conversationId);
         if (conversation == null || !conversation.getUserId().equals(userId)) {
             throw new BusinessException(ResultCode.CONVERSATION_NOT_FOUND);
@@ -135,7 +153,12 @@ public class ConversationService {
     }
 
     @Transactional
-    public ConversationResponse updateConversation(Long userId, String conversationId, UpdateConversationRequest request) {
+    public ConversationResponse updateConversation(String username, String conversationId, UpdateConversationRequest request) {
+        Long userId = userRepository.findUserIdByUsername(username);
+        if (userId == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+        
         Conversation conversation = conversationRepository.findByUuid(conversationId);
         if (conversation == null || !conversation.getUserId().equals(userId)) {
             throw new BusinessException(ResultCode.CONVERSATION_NOT_FOUND);
@@ -179,7 +202,12 @@ public class ConversationService {
     }
 
     @Transactional
-    public void deleteConversation(Long userId, String conversationId) {
+    public void deleteConversation(String username, String conversationId) {
+        Long userId = userRepository.findUserIdByUsername(username);
+        if (userId == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+        
         Conversation conversation = conversationRepository.findByUuid(conversationId);
         if (conversation == null || !conversation.getUserId().equals(userId)) {
             throw new BusinessException(ResultCode.CONVERSATION_NOT_FOUND);

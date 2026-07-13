@@ -1,20 +1,15 @@
 package com.hellollm.provider;
 
-import com.theokanning.openai.client.OpenAiApi;
-import com.theokanning.openai.client.OpenAiClient;
-import com.theokanning.openai.service.OpenAiService;
-import com.theokanning.openai.chat.ChatCompletionRequest;
-import com.theokanning.openai.chat.ChatCompletionChoice;
-import com.theokanning.openai.chat.ChatMessage;
-import com.theokanning.openai.chat.ChatMessageRole;
-import okhttp3.OkHttpClient;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import okhttp3.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import retrofit2.HttpException;
 import reactor.core.publisher.Flux;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -24,26 +19,27 @@ import java.util.stream.Collectors;
 public class OpenAiProvider implements LlmProvider {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiProvider.class);
+    private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
 
-    private final OpenAiService openAiService;
+    private final OkHttpClient client;
+    private final ObjectMapper objectMapper;
     private final String apiKey;
+    private final String baseUrl;
 
     public OpenAiProvider(
             @Value("${hello-llm.llm.openai.api-key:}") String apiKey,
+            @Value("${hello-llm.llm.openai.base-url:https://api.openai.com/v1}") String baseUrl,
             @Value("${hello-llm.llm.openai.timeout:120000}") long timeout) {
         this.apiKey = apiKey;
+        this.baseUrl = baseUrl;
 
-        OkHttpClient client = new OkHttpClient.Builder()
+        this.client = new OkHttpClient.Builder()
                 .connectTimeout(Duration.ofMillis(timeout))
                 .readTimeout(Duration.ofMillis(timeout))
                 .writeTimeout(Duration.ofMillis(timeout))
                 .build();
 
-        OpenAiApi api = OpenAiService.buildClient(OpenAiApi.builder()
-                .apiKey(apiKey)
-                .build(), client);
-
-        this.openAiService = new OpenAiService(api);
+        this.objectMapper = new ObjectMapper();
     }
 
     @Override
@@ -51,40 +47,63 @@ public class OpenAiProvider implements LlmProvider {
         long startTime = System.currentTimeMillis();
 
         try {
-            ChatCompletionRequest request = ChatCompletionRequest.builder()
-                    .model(params.getModel() != null ? params.getModel() : getDefaultModel())
-                    .messages(convertMessages(messages, params.getSystemPrompt()))
-                    .temperature(params.getTemperature() != null ? params.getTemperature().floatValue() : 0.7f)
-                    .topP(params.getTopP() != null ? params.getTopP().floatValue() : 1.0f)
-                    .maxTokens(params.getMaxTokens() != null ? params.getMaxTokens() : 4096)
+            String model = params.getModel() != null ? params.getModel() : getDefaultModel();
+
+            String requestBody = buildRequestBody(model, messages, params, false);
+
+            Request request = new Request.Builder()
+                    .url(baseUrl + "/chat/completions")
+                    .header("Authorization", "Bearer " + apiKey)
+                    .post(RequestBody.create(requestBody, JSON))
                     .build();
 
-            List<ChatCompletionChoice> choices = openAiService.createChatCompletion(request)
-                    .getChoices();
+            try (Response response = client.newCall(request).execute()) {
+                String responseBody = response.body().string();
 
-            if (choices == null || choices.isEmpty()) {
+                if (!response.isSuccessful()) {
+                    log.error("OpenAI API error: {} - {}", response.code(), responseBody);
+                    throw new RuntimeException("OpenAI API error: " + response.code());
+                }
+
+                JsonNode root = objectMapper.readTree(responseBody);
+                JsonNode choices = root.get("choices");
+
+                String content = "";
+                String finishReason = "stop";
+
+                if (choices != null && choices.size() > 0) {
+                    JsonNode choice = choices.get(0);
+                    JsonNode message = choice.get("message");
+                    if (message != null && message.has("content")) {
+                        content = message.get("content").asText();
+                    }
+                    if (choice.has("finish_reason")) {
+                        finishReason = choice.get("finish_reason").asText();
+                    }
+                }
+
+                int promptTokens = 0;
+                int completionTokens = 0;
+                int totalTokens = 0;
+                JsonNode usage = root.get("usage");
+                if (usage != null) {
+                    if (usage.has("prompt_tokens")) promptTokens = usage.get("prompt_tokens").asInt();
+                    if (usage.has("completion_tokens")) completionTokens = usage.get("completion_tokens").asInt();
+                    if (usage.has("total_tokens")) totalTokens = usage.get("total_tokens").asInt();
+                }
+
                 return LlmResponse.builder()
-                        .content("")
-                        .model(params.getModel())
-                        .finishReason("stop")
+                        .content(content)
+                        .model(model)
+                        .promptTokens(promptTokens)
+                        .completionTokens(completionTokens)
+                        .totalTokens(totalTokens)
+                        .finishReason(finishReason)
                         .latencyMs(System.currentTimeMillis() - startTime)
                         .build();
             }
 
-            ChatCompletionChoice choice = choices.get(0);
-            com.theokanning.openai.Usage usage = choice.getMessage();
-
-            return LlmResponse.builder()
-                    .content(choice.getMessage().getContent())
-                    .model(request.getModel())
-                    .promptTokens(0)
-                    .completionTokens(0)
-                    .totalTokens(0)
-                    .finishReason(choice.getFinishReason())
-                    .latencyMs(System.currentTimeMillis() - startTime)
-                    .build();
-
-        } catch (HttpException e) {
+        } catch (IOException e) {
             log.error("OpenAI API error: {}", e.getMessage());
             throw new RuntimeException("OpenAI API error: " + e.getMessage());
         }
@@ -94,33 +113,108 @@ public class OpenAiProvider implements LlmProvider {
     public Flux<String> streamChat(List<LlmMessage> messages, LlmParams params) {
         return Flux.create(sink -> {
             try {
-                ChatCompletionRequest request = ChatCompletionRequest.builder()
-                        .model(params.getModel() != null ? params.getModel() : getDefaultModel())
-                        .messages(convertMessages(messages, params.getSystemPrompt()))
-                        .temperature(params.getTemperature() != null ? params.getTemperature().floatValue() : 0.7f)
-                        .topP(params.getTopP() != null ? params.getTopP().floatValue() : 1.0f)
-                        .maxTokens(params.getMaxTokens() != null ? params.getMaxTokens() : 4096)
-                        .stream(true)
+                String model = params.getModel() != null ? params.getModel() : getDefaultModel();
+                String requestBody = buildRequestBody(model, messages, params, true);
+
+                Request request = new Request.Builder()
+                        .url(baseUrl + "/chat/completions")
+                        .header("Authorization", "Bearer " + apiKey)
+                        .post(RequestBody.create(requestBody, JSON))
                         .build();
 
-                openAiService.streamChatCompletion(request)
-                        .doOnError(e -> sink.error(e))
-                        .doOnComplete(sink::complete)
-                        .subscribe(
-                                chunk -> {
-                                    if (chunk.getChoices() != null && !chunk.getChoices().isEmpty()) {
-                                        String content = chunk.getChoices().get(0).getDelta().getContent();
-                                        if (content != null && !content.isEmpty()) {
-                                            sink.next(content);
+                client.newCall(request).enqueue(new Callback() {
+                    @Override
+                    public void onFailure(Call call, IOException e) {
+                        sink.error(e);
+                    }
+
+                    @Override
+                    public void onResponse(Call call, Response response) throws IOException {
+                        try (ResponseBody body = response.body()) {
+                            if (!response.isSuccessful()) {
+                                sink.error(new RuntimeException("OpenAI API error: " + response.code()));
+                                return;
+                            }
+                            if (body != null) {
+                                try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                                        new java.io.InputStreamReader(body.byteStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                                    String line;
+                                    while ((line = reader.readLine()) != null) {
+                                        if (line.startsWith("data: ")) {
+                                            String data = line.substring(6);
+                                            if ("[DONE]".equals(data)) {
+                                                sink.complete();
+                                                return;
+                                            }
+                                            try {
+                                                JsonNode root = objectMapper.readTree(data);
+                                                JsonNode choices = root.get("choices");
+                                                if (choices != null && choices.size() > 0) {
+                                                    JsonNode delta = choices.get(0).get("delta");
+                                                    if (delta != null && delta.has("content") && !delta.get("content").isNull()) {
+                                                        String content = delta.get("content").asText();
+                                                        sink.next(content);
+                                                    }
+                                                }
+                                            } catch (Exception e) {
+                                                log.warn("Failed to parse SSE data: {}", data);
+                                            }
                                         }
                                     }
-                                },
-                                sink::error
-                        );
+                                }
+                                sink.complete();
+                            }
+                        }
+                    }
+                });
             } catch (Exception e) {
                 sink.error(e);
             }
         });
+    }
+
+    private String buildRequestBody(String model, List<LlmMessage> messages, LlmParams params, boolean stream) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{");
+        sb.append("\"model\":\"").append(model).append("\",");
+        sb.append("\"stream\":").append(stream).append(",");
+        sb.append("\"messages\":[");
+
+        // Add system prompt if present
+        if (params.getSystemPrompt() != null && !params.getSystemPrompt().isEmpty()) {
+            sb.append("{\"role\":\"system\",\"content\":\"").append(escapeJson(params.getSystemPrompt())).append("\"},");
+        }
+
+        // Add messages
+        String messageList = messages.stream()
+                .map(m -> "{\"role\":\"" + m.getRole() + "\",\"content\":\"" + escapeJson(m.getContent()) + "\"}")
+                .collect(Collectors.joining(","));
+        sb.append(messageList);
+
+        sb.append("]");
+
+        // Add optional parameters
+        if (params.getTemperature() != null) {
+            sb.append(",\"temperature\":").append(params.getTemperature());
+        }
+        if (params.getTopP() != null) {
+            sb.append(",\"top_p\":").append(params.getTopP());
+        }
+        if (params.getMaxTokens() != null) {
+            sb.append(",\"max_tokens\":").append(params.getMaxTokens());
+        }
+
+        sb.append("}");
+        return sb.toString();
+    }
+
+    private String escapeJson(String text) {
+        if (text == null) return "";
+        return text.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
     }
 
     @Override
@@ -141,19 +235,5 @@ public class OpenAiProvider implements LlmProvider {
     @Override
     public String getProvider() {
         return "openai";
-    }
-
-    private List<ChatMessage> convertMessages(List<LlmMessage> messages, String systemPrompt) {
-        List<ChatMessage> chatMessages = messages.stream()
-                .map(m -> new ChatMessage(
-                        ChatMessageRole.valueOf(m.getRole().toUpperCase()).value(),
-                        m.getContent()))
-                .collect(Collectors.toList());
-
-        if (systemPrompt != null && !systemPrompt.isEmpty()) {
-            chatMessages.add(0, new ChatMessage(ChatMessageRole.system.value(), systemPrompt));
-        }
-
-        return chatMessages;
     }
 }

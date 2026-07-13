@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import reactor.core.publisher.Flux;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -57,13 +58,15 @@ public class ChatService {
     }
 
     @Transactional
-    public ChatResponse chat(Long userId, ChatRequest request) {
+    public ChatResponse chat(String username, ChatRequest request) {
         long startTime = System.currentTimeMillis();
 
-        User user = userRepository.selectById(userId);
+        User user = userRepository.findByUsername(username);
         if (user == null) {
             throw new BusinessException(ResultCode.USER_NOT_EXIST);
         }
+        
+        Long userId = user.getId();
 
         String model = request.getModel() != null ? request.getModel() : user.getDefaultModel();
         BigDecimal temperature = request.getTemperature() != null ? request.getTemperature() : user.getDefaultTemperature();
@@ -106,6 +109,7 @@ public class ChatService {
                     .topP(request.getTopP())
                     .maxTokens(request.getMaxTokens())
                     .systemPrompt(systemPrompt)
+                    .apiKey(userApiKey)
                     .build();
 
             LlmResponse llmResponse = provider.chat(llmMessages, params);
@@ -138,6 +142,80 @@ public class ChatService {
             log.error("Chat error: {}", e.getMessage());
             throw new BusinessException(ResultCode.LLM_PROVIDER_ERROR, e.getMessage());
         }
+    }
+
+    public Flux<String> chatStream(String username, ChatRequest request) {
+        User user = userRepository.findByUsername(username);
+        if (user == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+        
+        Long userId = user.getId();
+
+        String model = request.getModel() != null ? request.getModel() : user.getDefaultModel();
+        BigDecimal temperature = request.getTemperature() != null ? request.getTemperature() : user.getDefaultTemperature();
+        String systemPrompt = request.getSystemPrompt();
+
+        Conversation conversation;
+        if (request.getConversationId() != null) {
+            conversation = conversationRepository.findByUuid(request.getConversationId());
+            if (conversation == null || !conversation.getUserId().equals(userId)) {
+                throw new BusinessException(ResultCode.CONVERSATION_NOT_FOUND);
+            }
+            if (systemPrompt == null) {
+                systemPrompt = conversation.getSystemPrompt();
+            }
+        } else {
+            conversation = createNewConversation(userId, model, temperature, systemPrompt);
+        }
+
+        List<Message> historyMessages = messageRepository.findAllByConversationIdOrderByCreatedAt(conversation.getId());
+
+        List<LlmMessage> llmMessages = new ArrayList<>();
+        for (Message msg : historyMessages) {
+            if (!"system".equals(msg.getRole())) {
+                llmMessages.add(LlmMessage.of(msg.getRole(), msg.getContent()));
+            }
+        }
+        llmMessages.add(LlmMessage.user(request.getContent()));
+
+        Message userMessage = saveUserMessage(userId, conversation.getId(), request.getContent(), model, temperature);
+
+        LlmProvider provider = selectProvider(model);
+        ProviderEnum providerEnum = ProviderEnum.fromModel(model);
+        String userApiKey = getUserApiKey(user, providerEnum);
+
+        LlmParams params = LlmParams.builder()
+                .model(model)
+                .temperature(temperature)
+                .topP(request.getTopP())
+                .maxTokens(request.getMaxTokens())
+                .systemPrompt(systemPrompt)
+                .apiKey(userApiKey)
+                .build();
+
+        String finalSystemPrompt = systemPrompt;
+        return provider.streamChat(llmMessages, params)
+                .map(chunk -> {
+                    String jsonData = String.format("{\"event\":\"token\",\"content\":\"%s\"}", escapeJsonForSse(chunk));
+                    return "data: " + jsonData + "\n\n";
+                })
+                .doOnComplete(() -> {
+                    log.info("Stream completed for conversation: {}", conversation.getUuid());
+                })
+                .doOnError(e -> {
+                    log.error("Stream error: {}", e.getMessage());
+                })
+                .concatWith(Flux.just("data: {\"event\":\"done\"}\n\n"));
+    }
+
+    private String escapeJsonForSse(String text) {
+        if (text == null) return "";
+        return text.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
     }
 
     private Conversation createNewConversation(Long userId, String model, BigDecimal temperature, String systemPrompt) {
@@ -227,6 +305,51 @@ public class ChatService {
         conversationRepository.updateById(conversation);
     }
 
+    @Transactional
+    public void deleteMessagePair(String username, String userMessageUuid) {
+        User user = userRepository.findByUsername(username);
+        if (user == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+
+        Message userMsg = messageRepository.findByUuid(userMessageUuid);
+        if (userMsg == null || !"user".equals(userMsg.getRole())) {
+            throw new BusinessException(ResultCode.MESSAGE_NOT_FOUND);
+        }
+        if (!userMsg.getUserId().equals(user.getId())) {
+            throw new BusinessException(ResultCode.FORBIDDEN);
+        }
+        Long conversationId = userMsg.getConversationId();
+
+        List<Message> all = messageRepository.findAllByConversationIdOrderByCreatedAt(conversationId);
+        int deleted = 0;
+        messageRepository.deleteById(userMsg.getId());
+        deleted++;
+
+        int userIdx = -1;
+        for (int i = 0; i < all.size(); i++) {
+            if (userMsg.getId().equals(all.get(i).getId())) {
+                userIdx = i;
+                break;
+            }
+        }
+        if (userIdx >= 0 && userIdx + 1 < all.size()) {
+            Message next = all.get(userIdx + 1);
+            if ("assistant".equals(next.getRole()) && next.getCreatedAt() != null
+                    && !next.getCreatedAt().isAfter(userMsg.getCreatedAt().plusMinutes(2))) {
+                messageRepository.deleteById(next.getId());
+                deleted++;
+            }
+        }
+
+        log.info("Deleted {} message(s) for user={} userMsgUuid={}", deleted, username, userMessageUuid);
+
+        Conversation conversation = conversationRepository.selectById(conversationId);
+        if (conversation != null && conversation.getUserId().equals(user.getId())) {
+            updateConversationStats(conversation);
+        }
+    }
+
     private LlmProvider selectProvider(String model) {
         ProviderEnum providerEnum = ProviderEnum.fromModel(model);
         LlmProvider provider = providerMap.get(providerEnum.getCode());
@@ -247,6 +370,8 @@ public class ChatService {
                 return user.getAnthropicApiKey();
             case DASHSCOPE:
                 return user.getDashscopeApiKey();
+            case DEEPSEEK:
+                return user.getDeepseekApiKey();
             default:
                 return null;
         }

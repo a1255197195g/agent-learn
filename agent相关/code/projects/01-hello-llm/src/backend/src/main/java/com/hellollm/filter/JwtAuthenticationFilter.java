@@ -2,6 +2,7 @@ package com.hellollm.filter;
 
 import com.hellollm.common.Result;
 import com.hellollm.common.ResultCode;
+import com.hellollm.config.DemoUserInitializer;
 import com.hellollm.config.JwtUtils;
 import com.hellollm.model.entity.User;
 import com.hellollm.repository.UserRepository;
@@ -25,6 +26,8 @@ import java.util.Map;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final String DEMO_TOKEN_PREFIX = "demo-";
+
     private final JwtUtils jwtUtils;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
@@ -40,13 +43,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
+        String token = null;
 
-        if (!StringUtils.hasText(authHeader) || !authHeader.startsWith("Bearer ")) {
+        // Try Authorization header first
+        if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
+            token = authHeader.substring(7);
+        }
+        
+        // Fallback to URL parameter (for EventSource SSE)
+        if (!StringUtils.hasText(token)) {
+            token = request.getParameter("token");
+        }
+
+        if (!StringUtils.hasText(token)) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String token = authHeader.substring(7);
+        if (token.startsWith(DEMO_TOKEN_PREFIX)) {
+            handleDemoToken(response, filterChain, request);
+            return;
+        }
 
         try {
             if (jwtUtils.isTokenExpired(token)) {
@@ -62,15 +79,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            Map<String, Object> principal = new HashMap<>();
-            principal.put("userId", user.getId());
-            principal.put("username", user.getUsername());
-
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
-            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+            authenticateAsUser(user, request);
 
             filterChain.doFilter(request, response);
 
@@ -78,6 +87,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             logger.error("JWT authentication error", e);
             sendErrorResponse(response, ResultCode.TOKEN_INVALID);
         }
+    }
+
+    private void handleDemoToken(HttpServletResponse response, FilterChain filterChain, HttpServletRequest request)
+            throws IOException, ServletException {
+        User demo = userRepository.findByUsername(DemoUserInitializer.DEMO_USERNAME);
+        if (demo == null) {
+            sendErrorResponse(response, ResultCode.USER_NOT_EXIST);
+            return;
+        }
+        authenticateAsUser(demo, request);
+        filterChain.doFilter(request, response);
+    }
+
+    private void authenticateAsUser(User user, HttpServletRequest request) {
+        Map<String, Object> principal = new HashMap<>();
+        principal.put("userId", user.getId());
+        principal.put("username", user.getUsername());
+
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+        SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 
     private void sendErrorResponse(HttpServletResponse response, ResultCode resultCode) throws IOException {

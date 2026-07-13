@@ -640,7 +640,8 @@ Authorization: Bearer <token>
         "apiKeys": {
             "openai": "sk-****xxxx",
             "anthropic": "sk-ant****xxxx",
-            "dashscope": "sk-****xxxx"
+            "dashscope": "sk-****xxxx",
+            "deepseek": "sk-****xxxx"
         }
     }
 }
@@ -677,7 +678,8 @@ Content-Type: application/json
     "defaultTopP": 0.95,
     "defaultMaxTokens": 4096,
     "apiKeys": {
-        "openai": "sk-actual-key-here"
+        "openai": "sk-actual-key-here",
+        "deepseek": "sk-actual-deepseek-key"
     }
 }
 ```
@@ -794,6 +796,8 @@ Authorization: Bearer <token>
 | qwen-turbo | 通义千问 | 128K | ¥0.002/1K | ¥0.004/1K |
 | qwen-plus | 通义千问 | 128K | ¥0.004/1K | ¥0.012/1K |
 | qwen-max | 通义千问 | 128K | ¥0.02/1K | ¥0.06/1K |
+| deepseek-chat | DeepSeek | 64K | $0.00027/1K | $0.0011/1K |
+| deepseek-reasoner | DeepSeek | 64K | $0.00055/1K | $0.00219/1K |
 
 ---
 

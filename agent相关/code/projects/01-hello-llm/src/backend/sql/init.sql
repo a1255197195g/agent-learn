@@ -22,6 +22,7 @@ CREATE TABLE llm_user (
     openai_api_key     VARCHAR(255) DEFAULT NULL COMMENT 'OpenAI API Key',
     anthropic_api_key  VARCHAR(255) DEFAULT NULL COMMENT 'Anthropic API Key',
     dashscope_api_key  VARCHAR(255) DEFAULT NULL COMMENT '阿里云通义 API Key',
+    deepseek_api_key   VARCHAR(255) DEFAULT NULL COMMENT 'DeepSeek API Key',
 
     default_model      VARCHAR(50) DEFAULT 'gpt-3.5-turbo' COMMENT '默认模型',
     default_temperature DECIMAL(3,2) DEFAULT 0.70 COMMENT '默认温度',
@@ -131,7 +132,7 @@ CREATE TABLE llm_api_log (
     conversation_id     BIGINT UNSIGNED DEFAULT NULL COMMENT '会话ID',
     message_id          BIGINT UNSIGNED DEFAULT NULL COMMENT '消息ID',
 
-    provider            ENUM('openai', 'anthropic', 'dashscope') NOT NULL COMMENT 'API提供商',
+    provider            ENUM('openai', 'anthropic', 'dashscope', 'deepseek') NOT NULL COMMENT 'API提供商',
     model               VARCHAR(50) NOT NULL COMMENT '调用的模型',
     api_endpoint        VARCHAR(200) NOT NULL COMMENT 'API端点',
 

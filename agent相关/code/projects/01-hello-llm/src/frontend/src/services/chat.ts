@@ -7,7 +7,7 @@ export const chatService = {
     return response.data
   },
 
-  async chatStream(data: ChatRequest): Promise<EventSource> {
+  chatStream(data: ChatRequest): EventSource {
     const params = new URLSearchParams()
     if (data.conversationId) params.append('conversationId', data.conversationId)
     params.append('content', data.content)
@@ -17,7 +17,10 @@ export const chatService = {
     if (data.maxTokens !== undefined) params.append('maxTokens', String(data.maxTokens))
     if (data.systemPrompt) params.append('systemPrompt', data.systemPrompt)
 
-    const token = localStorage.getItem('token')
+    // Add token to URL for EventSource (cannot set custom headers)
+    const token = localStorage.getItem('token') || localStorage.getItem('demo_token')
+    if (token) params.append('token', token)
+
     const eventSource = new EventSource(
       `/api/v1/chat/stream?${params.toString()}`,
       { withCredentials: true }
@@ -34,6 +37,11 @@ export const chatService = {
       `/conversations/${conversationId}/messages`,
       { params }
     )
+    return response.data
+  },
+
+  async deleteMessage(messageUuid: string): Promise<ApiResponse<void>> {
+    const response = await api.delete<ApiResponse<void>>(`/chat/messages/${messageUuid}`)
     return response.data
   }
 }

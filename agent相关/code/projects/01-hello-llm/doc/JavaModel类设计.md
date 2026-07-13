@@ -110,7 +110,10 @@ public class User {
     
     /** 阿里云通义 API Key */
     private String dashscopeApiKey;
-    
+
+    /** DeepSeek API Key */
+    private String deepseekApiKey;
+
     /** 默认模型 */
     private String defaultModel;
     
@@ -337,7 +340,7 @@ public class ApiLog {
     /** 消息ID */
     private Long messageId;
     
-    /** API提供商：openai/anthropic/dashscope */
+    /** API提供商：openai/anthropic/dashscope/deepseek */
     private String provider;
     
     /** 调用的模型 */
@@ -1066,7 +1069,8 @@ public enum ProviderEnum {
     
     OPENAI("openai", "OpenAI", "https://api.openai.com/v1"),
     ANTHROPIC("anthropic", "Anthropic Claude", "https://api.anthropic.com/v1"),
-    DASHSCOPE("dashscope", "阿里云通义千问", "https://dashscope.aliyuncs.com/api/v1");
+    DASHSCOPE("dashscope", "阿里云通义千问", "https://dashscope.aliyuncs.com/api/v1"),
+    DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com/v1");
     
     private final String code;
     private final String name;
@@ -1088,6 +1092,8 @@ public enum ProviderEnum {
             return ANTHROPIC;
         } else if (model.startsWith("qwen")) {
             return DASHSCOPE;
+        } else if (model.startsWith("deepseek")) {
+            return DEEPSEEK;
         }
         return OPENAI;
     }
@@ -1124,7 +1130,11 @@ public enum ModelEnum {
     // 阿里云通义
     QWEN_TURBO("qwen-turbo", "dashscope", "通义千问 Turbo", 128000, 0.002, 0.004),
     QWEN_PLUS("qwen-plus", "dashscope", "通义千问 Plus", 128000, 0.004, 0.012),
-    QWEN_MAX("qwen-max", "dashscope", "通义千问 Max", 128000, 0.02, 0.06);
+    QWEN_MAX("qwen-max", "dashscope", "通义千问 Max", 128000, 0.02, 0.06),
+
+    // DeepSeek
+    DEEPSEEK_CHAT("deepseek-chat", "deepseek", "DeepSeek-V3 通用对话", 64000, 0.00027, 0.0011),
+    DEEPSEEK_REASONER("deepseek-reasoner", "deepseek", "DeepSeek-R1 推理模型", 64000, 0.00055, 0.00219);
     
     private final String code;
     private final String provider;

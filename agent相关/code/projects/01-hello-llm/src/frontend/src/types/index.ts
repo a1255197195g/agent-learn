@@ -71,7 +71,34 @@ export interface Settings {
     openai?: string
     anthropic?: string
     dashscope?: string
+    deepseek?: string
   }
+}
+
+export interface ModelOption {
+  value: string
+  label: string
+  provider: 'OpenAI' | 'Anthropic' | '通义' | 'DeepSeek'
+}
+
+export const MODEL_OPTIONS: ModelOption[] = [
+  { value: 'gpt-3.5-turbo', label: 'GPT-3.5', provider: 'OpenAI' },
+  { value: 'gpt-4', label: 'GPT-4', provider: 'OpenAI' },
+  { value: 'gpt-4-turbo', label: 'GPT-4 Turbo', provider: 'OpenAI' },
+  { value: 'gpt-4o', label: 'GPT-4o', provider: 'OpenAI' },
+  { value: 'claude-3-sonnet', label: 'Claude 3 Sonnet', provider: 'Anthropic' },
+  { value: 'claude-3.5-sonnet', label: 'Claude 3.5 Sonnet', provider: 'Anthropic' },
+  { value: 'qwen-turbo', label: '通义千问 Turbo', provider: '通义' },
+  { value: 'qwen-plus', label: '通义千问 Plus', provider: '通义' },
+  { value: 'deepseek-chat', label: 'DeepSeek-V3', provider: 'DeepSeek' },
+  { value: 'deepseek-reasoner', label: 'DeepSeek-R1', provider: 'DeepSeek' }
+]
+
+export interface ModelInfo {
+  id: string
+  name: string
+  provider: 'openai' | 'anthropic' | 'dashscope' | 'deepseek'
+  maxTokens: number
 }
 
 export interface TokenStats {
@@ -90,7 +117,7 @@ export interface CostStats {
 export interface ModelInfo {
   id: string
   name: string
-  provider: 'openai' | 'anthropic' | 'dashscope'
+  provider: 'openai' | 'anthropic' | 'dashscope' | 'deepseek'
   maxTokens: number
 }
 

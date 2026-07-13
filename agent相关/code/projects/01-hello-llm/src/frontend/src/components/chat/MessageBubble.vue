@@ -2,12 +2,17 @@
 import { ref, watch, nextTick, onMounted } from 'vue'
 import type { ChatMessage } from '@/types'
 import MarkdownRenderer from './MarkdownRenderer.vue'
+import { useChatStore } from '@/stores/chat'
 
 const props = defineProps<{
   message: ChatMessage
+  index: number
 }>()
 
+const chatStore = useChatStore()
+
 const isCopied = ref(false)
+const isConfirmingDelete = ref(false)
 
 async function copyContent() {
   try {
@@ -18,6 +23,18 @@ async function copyContent() {
     }, 2000)
   } catch (err) {
     console.error('Failed to copy:', err)
+  }
+}
+
+async function confirmDelete() {
+  if (isConfirmingDelete.value) return
+  isConfirmingDelete.value = true
+  try {
+    await chatStore.deleteMessage(props.index)
+  } catch (err) {
+    console.error('Failed to delete message:', err)
+  } finally {
+    isConfirmingDelete.value = false
   }
 }
 
@@ -72,7 +89,7 @@ const roleIcon = {
         <pre v-else class="message-text">{{ message.content }}</pre>
       </div>
 
-      <div v-if="message.role === 'assistant' && message.content" class="message-actions">
+      <div v-if="(message.role === 'assistant' || message.role === 'user') && message.content" class="message-actions">
         <button class="action-btn" :class="{ copied: isCopied }" @click="copyContent" title="复制">
           <svg v-if="!isCopied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
@@ -82,6 +99,22 @@ const roleIcon = {
             <polyline points="20 6 9 17 4 12"/>
           </svg>
           <span>{{ isCopied ? '已复制' : '复制' }}</span>
+        </button>
+        <button
+          v-if="message.role === 'user'"
+          class="action-btn delete-btn"
+          :class="{ confirming: isConfirmingDelete }"
+          :disabled="isConfirmingDelete"
+          @click="confirmDelete"
+          title="删除这一对问答"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6M14 11v6"/>
+            <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>
+          </svg>
+          <span>{{ isConfirmingDelete ? '删除中…' : '删除' }}</span>
         </button>
       </div>
 
@@ -231,6 +264,16 @@ const roleIcon = {
 .action-btn svg {
   width: 14px;
   height: 14px;
+}
+
+.action-btn.delete-btn:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.action-btn.delete-btn.confirming {
+  color: var(--color-text-tertiary);
+  pointer-events: none;
 }
 
 .message-meta {

@@ -48,6 +48,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<?> handleException(Exception e) {
         log.error("Server error", e);
+        e.printStackTrace();
         return Result.error(ResultCode.INTERNAL_ERROR);
     }
 }

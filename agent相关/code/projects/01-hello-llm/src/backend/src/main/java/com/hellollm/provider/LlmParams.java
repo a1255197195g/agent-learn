@@ -18,6 +18,7 @@ public class LlmParams {
     private BigDecimal topP;
     private Integer maxTokens;
     private String systemPrompt;
+    private String apiKey;
 
     public static LlmParamsBuilder builder() {
         return new LlmParamsBuilder();

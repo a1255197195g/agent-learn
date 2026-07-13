@@ -274,7 +274,8 @@ onMounted(() => {
 
 .main-container {
   flex: 1;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .icon {

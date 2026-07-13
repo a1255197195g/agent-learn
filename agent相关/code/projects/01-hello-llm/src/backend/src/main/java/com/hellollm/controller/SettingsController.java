@@ -25,8 +25,8 @@ public class SettingsController {
     @GetMapping
     @Operation(summary = "获取用户设置")
     public Result<SettingsResponse> getSettings(Authentication authentication) {
-        Long userId = getUserId(authentication);
-        SettingsResponse response = settingsService.getSettings(userId);
+        String username = getUsername(authentication);
+        SettingsResponse response = settingsService.getSettings(username);
         return Result.success(response);
     }
 
@@ -35,13 +35,13 @@ public class SettingsController {
     public Result<Void> updateSettings(
             @RequestBody UpdateSettingsRequest request,
             Authentication authentication) {
-        Long userId = getUserId(authentication);
-        settingsService.updateSettings(userId, request);
+        String username = getUsername(authentication);
+        settingsService.updateSettings(username, request);
         return Result.success();
     }
 
-    private Long getUserId(Authentication authentication) {
+    private String getUsername(Authentication authentication) {
         Map<String, Object> principal = (Map<String, Object>) authentication.getPrincipal();
-        return (Long) principal.get("userId");
+        return (String) principal.get("username");
     }
 }

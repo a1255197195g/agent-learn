@@ -8,7 +8,7 @@
 
 ### 1.1 项目概述
 
-本项目实现一个命令行聊天机器人，通过调用主流 LLM API（OpenAI GPT、Claude、通义千问）实现多轮对话功能，支持动态调整生成参数（temperature、top_p、max_tokens），让用户直观感受不同参数对生成效果的影响。
+本项目实现一个命令行聊天机器人，通过调用主流 LLM API（OpenAI GPT、Claude、通义千问、DeepSeek）实现多轮对话功能，支持动态调整生成参数（temperature、top_p、max_tokens），让用户直观感受不同参数对生成效果的影响。
 
 ### 1.2 功能需求
 
@@ -16,7 +16,7 @@
 
 | 功能点 | 描述 | 优先级 |
 |--------|------|--------|
-| **多 API 支持** | 支持 OpenAI GPT、Claude、通义千问 三种 API | P0 |
+| **多 API 支持** | 支持 OpenAI GPT、Claude、通义千问、DeepSeek 四种 API | P0 |
 | **多轮对话** | 支持上下文记忆，实现连续对话 | P0 |
 | **参数可调** | 支持动态调整 temperature、top_p、max_tokens | P0 |
 | **对话历史** | 支持保存和加载对话历史 | P1 |

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
+import { MODEL_OPTIONS, type ModelOption } from '@/types'
 
 const settingsStore = useSettingsStore()
 
@@ -14,18 +15,12 @@ const form = ref({
   defaultMaxTokens: 2048,
   openaiApiKey: '',
   anthropicApiKey: '',
-  dashscopeApiKey: ''
+  dashscopeApiKey: '',
+  deepseekApiKey: ''
 })
 
-const modelOptions = [
-  { value: 'gpt-3.5-turbo', label: 'GPT-3.5 Turbo', provider: 'OpenAI' },
-  { value: 'gpt-4', label: 'GPT-4', provider: 'OpenAI' },
-  { value: 'gpt-4-turbo', label: 'GPT-4 Turbo', provider: 'OpenAI' },
-  { value: 'claude-3-sonnet', label: 'Claude 3 Sonnet', provider: 'Anthropic' },
-  { value: 'claude-3.5-sonnet', label: 'Claude 3.5 Sonnet', provider: 'Anthropic' },
-  { value: 'qwen-turbo', label: '通义千问 Turbo', provider: '通义' },
-  { value: 'qwen-plus', label: '通义千问 Plus', provider: '通义' }
-]
+const providerOrder: ModelOption['provider'][] = ['OpenAI', 'Anthropic', '通义', 'DeepSeek']
+const modelOptions = MODEL_OPTIONS
 
 async function handleSave() {
   isSaving.value = true
@@ -57,6 +52,7 @@ async function handleSaveApiKeys() {
     if (form.value.openaiApiKey) apiKeys.openai = form.value.openaiApiKey
     if (form.value.anthropicApiKey) apiKeys.anthropic = form.value.anthropicApiKey
     if (form.value.dashscopeApiKey) apiKeys.dashscope = form.value.dashscopeApiKey
+    if (form.value.deepseekApiKey) apiKeys.deepseek = form.value.deepseekApiKey
 
     await settingsStore.updateSettings({ apiKeys })
     saveMessage.value = 'API Key 保存成功'
@@ -118,7 +114,7 @@ onMounted(async () => {
             <div class="form-group">
               <label class="form-label">默认模型</label>
               <select v-model="form.defaultModel" class="form-select">
-                <optgroup v-for="provider in ['OpenAI', 'Anthropic', '通义']" :key="provider" :label="provider">
+                <optgroup v-for="provider in providerOrder" :key="provider" :label="provider">
                   <option
                     v-for="opt in modelOptions.filter(o => o.provider === provider)"
                     :key="opt.value"
@@ -208,6 +204,17 @@ onMounted(async () => {
               <label class="form-label">通义千问 API Key</label>
               <input
                 v-model="form.dashscopeApiKey"
+                type="password"
+                class="form-input"
+                placeholder="sk-..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">DeepSeek API Key</label>
+              <input
+                v-model="form.deepseekApiKey"
                 type="password"
                 class="form-input"
                 placeholder="sk-..."

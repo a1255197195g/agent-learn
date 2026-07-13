@@ -30,8 +30,8 @@ public class ConversationController {
     public Result<ConversationResponse> createConversation(
             @RequestBody CreateConversationRequest request,
             Authentication authentication) {
-        Long userId = getUserId(authentication);
-        ConversationResponse response = conversationService.createConversation(userId, request);
+        String username = getUsername(authentication);
+        ConversationResponse response = conversationService.createConversation(username, request);
         return Result.success(response);
     }
 
@@ -42,8 +42,8 @@ public class ConversationController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) Integer status,
             Authentication authentication) {
-        Long userId = getUserId(authentication);
-        ConversationListResponse response = conversationService.getConversationList(userId, page, size, status);
+        String username = getUsername(authentication);
+        ConversationListResponse response = conversationService.getConversationList(username, page, size, status);
         return Result.success(response);
     }
 
@@ -52,8 +52,8 @@ public class ConversationController {
     public Result<ConversationDetailResponse> getConversationDetail(
             @PathVariable String conversationId,
             Authentication authentication) {
-        Long userId = getUserId(authentication);
-        ConversationDetailResponse response = conversationService.getConversationDetail(userId, conversationId);
+        String username = getUsername(authentication);
+        ConversationDetailResponse response = conversationService.getConversationDetail(username, conversationId);
         return Result.success(response);
     }
 
@@ -63,8 +63,8 @@ public class ConversationController {
             @PathVariable String conversationId,
             @RequestBody UpdateConversationRequest request,
             Authentication authentication) {
-        Long userId = getUserId(authentication);
-        ConversationResponse response = conversationService.updateConversation(userId, conversationId, request);
+        String username = getUsername(authentication);
+        ConversationResponse response = conversationService.updateConversation(username, conversationId, request);
         return Result.success(response);
     }
 
@@ -73,13 +73,13 @@ public class ConversationController {
     public Result<Void> deleteConversation(
             @PathVariable String conversationId,
             Authentication authentication) {
-        Long userId = getUserId(authentication);
-        conversationService.deleteConversation(userId, conversationId);
+        String username = getUsername(authentication);
+        conversationService.deleteConversation(username, conversationId);
         return Result.success();
     }
 
-    private Long getUserId(Authentication authentication) {
+    private String getUsername(Authentication authentication) {
         Map<String, Object> principal = (Map<String, Object>) authentication.getPrincipal();
-        return (Long) principal.get("userId");
+        return (String) principal.get("username");
     }
 }

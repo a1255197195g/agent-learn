@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { ApiResponse } from '@/types'
+import { useAuthStore } from '@/stores/auth'
 
 const api: AxiosInstance = axios.create({
   baseURL: '/api/v1',
@@ -11,7 +12,8 @@ const api: AxiosInstance = axios.create({
 
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('token')
+    const authStore = useAuthStore()
+    const token = authStore.token
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -34,6 +36,7 @@ api.interceptors.response.use(
     const status = error.response?.status
     if (status === 401) {
       localStorage.removeItem('token')
+      localStorage.removeItem('demo_token')
       window.location.href = '/login'
     }
     const message = error.response?.data?.message || error.message || 'Network error'

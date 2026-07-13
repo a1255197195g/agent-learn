@@ -21,7 +21,11 @@ public enum ModelEnum {
     // 阿里云通义
     QWEN_TURBO("qwen-turbo", "dashscope", 128000, 0.002, 0.004),
     QWEN_PLUS("qwen-plus", "dashscope", 128000, 0.004, 0.012),
-    QWEN_MAX("qwen-max", "dashscope", 128000, 0.02, 0.06);
+    QWEN_MAX("qwen-max", "dashscope", 128000, 0.02, 0.06),
+
+    // DeepSeek（输入缓存命中：$0.14/1M；缓存未命中：$0.27/1M；输出：$1.10/1M；约人民币计价）
+    DEEPSEEK_CHAT("deepseek-chat", "deepseek", 64000, 0.00027, 0.0011),
+    DEEPSEEK_REASONER("deepseek-reasoner", "deepseek", 64000, 0.00055, 0.00219);
 
     private final String code;
     private final String provider;

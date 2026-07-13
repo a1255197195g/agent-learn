@@ -8,7 +8,8 @@ import lombok.Getter;
 public enum ProviderEnum {
     OPENAI("openai", "OpenAI", "https://api.openai.com/v1"),
     ANTHROPIC("anthropic", "Anthropic Claude", "https://api.anthropic.com"),
-    DASHSCOPE("dashscope", "阿里云通义千问", "https://dashscope.aliyuncs.com/api/v1");
+    DASHSCOPE("dashscope", "阿里云通义千问", "https://dashscope.aliyuncs.com/api/v1"),
+    DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com/v1");
 
     private final String code;
     private final String name;
@@ -33,6 +34,8 @@ public enum ProviderEnum {
             return ANTHROPIC;
         } else if (model.startsWith("qwen")) {
             return DASHSCOPE;
+        } else if (model.startsWith("deepseek")) {
+            return DEEPSEEK;
         }
         return OPENAI;
     }

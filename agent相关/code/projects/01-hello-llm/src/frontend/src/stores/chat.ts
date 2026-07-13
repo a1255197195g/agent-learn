@@ -45,15 +45,52 @@ export const useChatStore = defineStore('chat', () => {
 
   function appendToLastMessage(token: string) {
     if (messages.value.length > 0) {
-      const lastMessage = messages.value[messages.value.length - 1]
+      const lastIndex = messages.value.length - 1
+      const lastMessage = messages.value[lastIndex]
       if (lastMessage.role === 'assistant') {
-        lastMessage.content += token
+        // 替换整个对象以触发 Vue 响应式更新
+        messages.value[lastIndex] = {
+          ...lastMessage,
+          content: lastMessage.content + token
+        }
       }
     }
   }
 
   function clearMessages() {
     messages.value = []
+  }
+
+  async function deleteMessage(index: number) {
+    const target = messages.value[index]
+    if (!target || target.role !== 'user') return
+
+    const userMsg = target
+    let assistantMsg = null
+    if (
+      messages.value[index + 1] &&
+      messages.value[index + 1].role === 'assistant'
+    ) {
+      assistantMsg = messages.value[index + 1]
+    }
+
+    const isTemp = (id: string) => typeof id === 'string' && id.startsWith('temp-')
+    if (isTemp(userMsg.id)) {
+      messages.value = messages.value.filter(
+        (_, i) => i !== index && i !== index + 1
+      )
+      return
+    }
+
+    try {
+      await chatService.deleteMessage(userMsg.id)
+      const removeIndexes = new Set<number>([index])
+      if (assistantMsg) removeIndexes.add(index + 1)
+      messages.value = messages.value.filter((_, i) => !removeIndexes.has(i))
+    } catch (err) {
+      console.error('Failed to delete message:', err)
+      throw err
+    }
   }
 
   async function sendMessage(content: string) {
@@ -96,16 +133,35 @@ export const useChatStore = defineStore('chat', () => {
       maxTokens: maxTokens.value,
       systemPrompt: conversationStore.currentConversation?.systemPrompt
     }
+    console.log('Sending request, token exists:', !!(localStorage.getItem('token') || localStorage.getItem('demo_token')))
 
     try {
+      const url = `/api/v1/chat/stream?${new URLSearchParams(requestData as any).toString()}`
+      console.log('Connecting to:', url)
       eventSource = chatService.chatStream(requestData)
+      console.log('EventSource created, state:', eventSource.readyState, 'url:', eventSource.url)
+
+      eventSource.onopen = () => {
+        console.log('SSE connected, state:', eventSource?.readyState)
+      }
 
       eventSource.onmessage = (event) => {
-        const data = JSON.parse(event.data)
+        console.log('SSE received:', event.data)
+        try {
+          // 处理双 data: 前缀的情况
+          let dataStr = event.data
+          if (dataStr.startsWith('data: data:')) {
+            dataStr = dataStr.substring('data: data:'.length)
+          } else if (dataStr.startsWith('data:')) {
+            dataStr = dataStr.substring('data:'.length)
+          }
+          const data = JSON.parse(dataStr)
 
-        switch (data.event) {
+          switch (data.event) {
           case 'token':
-            appendToLastMessage(data.content)
+            if (data.content && data.content !== 'null') {
+              appendToLastMessage(data.content)
+            }
             break
           case 'finish':
             isLoading.value = false
@@ -122,9 +178,13 @@ export const useChatStore = defineStore('chat', () => {
             }
             break
         }
+        } catch (e) {
+          console.error('Parse error:', e)
+        }
       }
 
-      eventSource.onerror = () => {
+      eventSource.onerror = (e) => {
+        console.log('SSE error:', e)
         isStreaming.value = false
         isLoading.value = false
         if (eventSource) {
@@ -189,6 +249,7 @@ export const useChatStore = defineStore('chat', () => {
     updateLastMessage,
     appendToLastMessage,
     clearMessages,
+    deleteMessage,
     sendMessage,
     stopStreaming,
     setModel,
