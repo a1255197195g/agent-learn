@@ -1,0 +1,58 @@
+spring:
+  config:
+    import: optional:classpath:application-local.yml
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/sse_chat?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:1}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: assign_id
+
+# AI 模型配置（通过环境变量注入，避免密钥硬编码）
+ai:
+  api-key: ${AI_API_KEY}
+  base-url: ${AI_BASE_URL:https://api.deepseek.com}
+  model-name: ${AI_MODEL_NAME:deepseek-v4-flash}
+  title-model-name: ${AI_TITLE_MODEL_NAME:deepseek-v4-flash}
+  embedding-model-name: ${EMBEDDING_MODEL_NAME:text-embedding-v4}
+  embedding-api-key: ${EMBEDDING_API_KEY:${AI_API_KEY}}
+  embedding-base-url: ${EMBEDDING_BASE_URL:${AI_BASE_URL:https://api.deepseek.com}}
+
+# pgvector向量数据库（独立PostgreSQL实例，仅存向量和检索元数据）
+pgvector:
+  host: 192.168.0.160
+  port: ${PG_PORT:5432}
+  database: ${PG_DATABASE:rag_vectors}
+  user: ${PG_USER:postgres}
+  password: ${PG_PASSWORD:test123456}
+
+# RustFS对象存储（图片存储，S3协议兼容）
+rustfs:
+  endpoint: http://192.168.0.160:9000
+  access-key: sxyg
+  secret-key: sxyg123456
+  bucket-name: doc-img
+
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+logging:
+  level:
+    com.example.ssechat: DEBUG

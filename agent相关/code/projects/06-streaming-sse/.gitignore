@@ -1,0 +1,38 @@
+# Backend build/runtime output
+backend/target/
+backend/data/
+backend/server.log
+backend/server.err.log
+
+# Frontend dependencies/build output
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment/local config
+.env
+.env.*
+!.env.example
+!.env.*.example
+backend/src/main/resources/application-local.yml
+
+# IDE/editor
+.idea/
+.vscode/
+*.iml
+
+# Local agent/tooling metadata
+.agents/
+.claude/
+
+# OS files
+.DS_Store
+Thumbs.db
